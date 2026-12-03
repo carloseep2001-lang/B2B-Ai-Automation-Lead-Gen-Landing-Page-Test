@@ -21,7 +21,7 @@ No emails, ads or messages are sent by this workflow. Slow enrichment belongs in
 
 ## 2. Prospect normalization
 
-Import `normalize-prospects.json` as a sub-workflow. Call it after the business lookup or structured AI node using Execute Sub-workflow, waiting for completion. It accepts legacy Places `results`, new Places `places`, or the existing `Company Name` / `Person Name` array format.
+Import `normalize-prospects.json` as a sub-workflow. Call it after the business lookup or structured AI node using Execute Sub-workflow, waiting for completion. It accepts legacy Places `results`, new Places `places`, or structured AI output containing a `persons` array (with the legacy `Person Name` array supported as a fallback).
 
 It maps contacts to the existing sheet names, normalizes emails, preserves nested geometry, rejects unidentifiable/prose input and deduplicates within a batch. Blank contact fields remain blank. Use `lead_id` as a persistent match column in a destination sheet to prevent sequential cross-run repeats; deduplicating one batch alone does not remove historical duplicates.
 

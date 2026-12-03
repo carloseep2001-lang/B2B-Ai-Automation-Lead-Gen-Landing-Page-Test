@@ -66,7 +66,10 @@ export function normalizeProspects(items) {
       const companies = Array.isArray(record) ? record : [record];
       for (const company of companies) {
         if (!company || typeof company !== 'object') { rejected++; continue; }
-        const people = Array.isArray(company['Person Name']) ? company['Person Name'] : [];
+        const persons = Array.isArray(company.persons) ? company.persons : [];
+        const legacyPersons = Array.isArray(company['Person Name']) ? company['Person Name'] : [];
+        // Prefer a populated current array; use the legacy array when it is empty or absent.
+        const people = persons.length ? persons : legacyPersons;
         if (people.length) for (const person of people) add(company, person && typeof person === 'object' ? person : {});
         else add(company);
       }

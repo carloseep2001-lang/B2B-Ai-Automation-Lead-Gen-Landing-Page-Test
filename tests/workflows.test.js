@@ -125,3 +125,37 @@ test('Hunter preparation removes blanks, duplicates, completed rows and missing 
 test('a batch with no eligible email stops before calling Hunter', () => {
   assert.deepEqual(run(hunter, 'Keep eligible rows', [{ json: { row_number: 2, 'Email address': '' } }]), []);
 });
+
+test('persons expands both contacts while keeping their IDs stable across sequential updates', () => {
+  const place_id = 'test-place-001';
+  const geometry = { location: { lat: -28, lng: 153 } };
+  const company = { 'Company Name': 'Fixture Studio', place_id, geometry,
+    persons: [{ name: 'Person One', email: 'one@example.com' }, { name: 'Person Two', email: 'two@example.com' }] };
+  const normalize = output => run(prospects, 'Normalize and deduplicate', [{ json: { output } }]).map(item => item.json);
+  const first = normalize(JSON.stringify([company, company]));
+  assert.deepEqual(first.map(row => row.lead_id), ['email:one@example.com', 'email:two@example.com']);
+  assert.deepEqual(first.map(row => row['Owner (person) name']), ['Person One', 'Person Two']);
+  for (const row of first) {
+    assert.equal(row.place_id, place_id);
+    assert.deepEqual(row.geometry, geometry);
+  }
+
+  const second = normalize({ ...company, persons: [company.persons[0], { ...company.persons[1], name: 'Second Person (updated)' }] });
+  assert.deepEqual(second.map(row => row.lead_id), first.map(row => row.lead_id));
+  // Model sheet matching here; this does not exercise the real Sheets node.
+  const byLeadId = new Map(first.map(row => [row.lead_id, row]));
+  for (const row of second) byLeadId.set(row.lead_id, row);
+  assert.equal(byLeadId.size, 2);
+  assert.deepEqual(byLeadId.get('email:one@example.com'), first[0]);
+  assert.equal(byLeadId.get('email:two@example.com')['Owner (person) name'], 'Second Person (updated)');
+});
+
+test('a missing or empty current array falls back to legacy contacts', () => {
+  const company = { 'Company Name': 'Fixture Studio', place_id: 'legacy-place',
+    'Person Name': [{ name: 'Legacy Contact', email: 'legacy@example.com' }] };
+  for (const persons of [[], null]) {
+    const rows = run(prospects, 'Normalize and deduplicate', [{ json: { ...company, persons } }]);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].json['Owner (person) name'], 'Legacy Contact');
+  }
+});
